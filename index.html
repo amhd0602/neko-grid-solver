@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="en">
 <head>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8332635484194119"
      crossorigin="anonymous"></script>
@@ -23,7 +23,27 @@
       padding: 22px;
       border-radius: 16px;
     }
-    h1 { font-size: 23px; }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .lang-switch {
+      display: flex;
+      gap: 6px;
+    }
+    .lang-switch button {
+      padding: 6px 12px;
+      font-size: 13px;
+      background: #e5e7eb;
+      color: #111;
+    }
+    .lang-switch button.is-active {
+      background: #2864dc;
+      color: white;
+    }
+    h1 { font-size: 23px; margin: 0; }
     p { line-height: 1.7; }
     button {
       border: 0;
@@ -61,8 +81,14 @@
 </head>
 <body>
 <main>
-  <h1>🐱 Meowdoku with AI</h1>
-  <p>
+  <div class="header">
+    <h1 data-i18n="title">🐱 Meowdoku with AI</h1>
+    <div class="lang-switch" role="group" aria-label="Language">
+      <button type="button" data-lang-switch="en" class="is-active">EN</button>
+      <button type="button" data-lang-switch="ja">JA</button>
+    </div>
+  </div>
+  <p data-i18n="instructions">
     ① パズル画面のスクリーンショットを撮る。<br>
     ② [ファイルを選択] からその画像を選ぶ。<br>
     ③ [解析] ボタンを押す。
@@ -70,12 +96,12 @@
 
   <input id="imageInput" type="file" accept="image/*">
 
-  <button id="solveButton" disabled>解析</button>
+  <button id="solveButton" data-i18n="solve" disabled>解析</button>
 
-  <div id="status">まずパズル画像を選択してください。</div>
+  <div id="status" data-i18n="status_select">まずパズル画像を選択してください。</div>
 
   <div id="preview">
-    <img id="sourceImage" alt="アップロードしたパズル">
+    <img id="sourceImage" data-i18n-alt="alt_puzzle" alt="アップロードしたパズル">
     <div id="highlight"></div>
   </div>
 </main>
