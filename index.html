@@ -98,6 +98,13 @@
 
   <button id="solveButton" data-i18n="solveButton" disabled>解析</button>
 
+  <div id="progressWrap" style="display:none; margin-top:16px;">
+    <div style="display:flex; align-items:center; gap:10px;">
+      <progress id="progressBar" max="100" value="0" style="flex:1; height:10px;"></progress>
+      <span id="progressPercent" style="min-width:44px; text-align:right; font-weight:bold;">0%</span>
+    </div>
+  </div>
+
   <div id="status" data-i18n="statusInitial">まずパズル画像を選択してください。</div>
 
   <div id="preview">

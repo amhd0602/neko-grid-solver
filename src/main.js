@@ -8,6 +8,18 @@ const button = document.getElementById("solveButton");
 const image = document.getElementById("sourceImage");
 const status = document.getElementById("status");
 const highlight = document.getElementById("highlight");
+const progressWrap = document.getElementById("progressWrap");
+const progressBar = document.getElementById("progressBar");
+const progressPercent = document.getElementById("progressPercent");
+
+function setProgress(percent) {
+  if (!progressWrap || !progressBar || !progressPercent) return;
+  const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+  progressWrap.style.display = "block";
+  progressBar.value = clamped;
+  progressPercent.textContent = `${clamped}%`;
+}
+
 
 let selectedFile = null;
 let processor = null;
@@ -67,9 +79,11 @@ async function analyzeImage() {
 
   button.disabled = true;
   highlight.style.display = "none";
+  setProgress(5);
 
   try {
     await loadModel();
+    setProgress(30);
 
     status.textContent = t("analyzing");
 
@@ -202,6 +216,7 @@ async function analyzeImage() {
       throw new Error(t("regionMismatch", n, regionCount));
     }
 
+    setProgress(55);
     const solveResult = solvePuzzle(regions);
     const solutions = solveResult.solutions;
 
@@ -298,6 +313,7 @@ async function analyzeImage() {
     );
     console.log("画像処理単独テスト成功:", imageInputs);
 
+    setProgress(78);
     const inputs = await processor(text, [rawImage], { do_image_splitting: false });
 
     console.log("AI生成開始");
@@ -319,6 +335,7 @@ async function analyzeImage() {
     );
     console.log("文章への変換結果:", answer);
 
+    setProgress(100);
     status.textContent = t("aiResultHeader") + "\n\n" + parseModelOutput(answer);
 
   } catch (error) {
