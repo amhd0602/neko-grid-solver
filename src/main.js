@@ -1,18 +1,39 @@
 import { AutoProcessor, AutoModelForVision2Seq, RawImage } from "@huggingface/transformers";
 import { solvePuzzle } from "./solver.js";
 import { detectBoard } from "./board.js";
+import { applyLanguage, getLang, t } from "./i18n.js";
 
 const input = document.getElementById("imageInput");
 const button = document.getElementById("solveButton");
 const image = document.getElementById("sourceImage");
 const status = document.getElementById("status");
 const highlight = document.getElementById("highlight");
+const progressWrap = document.getElementById("progressWrap");
+const progressBar = document.getElementById("progressBar");
+const progressPercent = document.getElementById("progressPercent");
+
+function setProgress(percent) {
+  if (!progressWrap || !progressBar || !progressPercent) return;
+  const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+  progressWrap.style.display = "block";
+  progressBar.value = clamped;
+  progressPercent.textContent = `${clamped}%`;
+}
+
 
 let selectedFile = null;
 let processor = null;
 let model = null;
 
 const MODEL_ID = "HuggingFaceTB/SmolVLM-256M-Instruct";
+
+applyLanguage(getLang());
+
+document.querySelectorAll("[data-lang-switch]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    applyLanguage(btn.dataset.langSwitch);
+  });
+});
 
 input.addEventListener("change", () => {
   selectedFile = input.files?.[0] || null;
@@ -25,14 +46,13 @@ input.addEventListener("change", () => {
 
   image.src = URL.createObjectURL(selectedFile);
   button.disabled = false;
-  status.textContent = "画像を読み込みました。解析ボタンを押してください。";
+  status.textContent = t("imageLoaded");
 });
 
 async function loadModel() {
   if (processor && model) return;
 
-  status.textContent =
-    "AIモデルを初回ダウンロードしています。\n通信環境によっては時間がかかります。";
+  status.textContent = t("modelLoading");
 
   const options = {
     dtype: "q8",
@@ -59,11 +79,13 @@ async function analyzeImage() {
 
   button.disabled = true;
   highlight.style.display = "none";
+  setProgress(5);
 
   try {
     await loadModel();
+    setProgress(30);
 
-    status.textContent = "AIがパズル画像を解析しています……";
+    status.textContent = t("analyzing");
 
     const bitmap = await createImageBitmap(selectedFile);
 
@@ -88,7 +110,7 @@ async function analyzeImage() {
 
 
     if (!boardCandidates.grid) {
-      throw new Error("盤面を検出できませんでした。");
+      throw new Error(t("boardNotFound"));
     }
 
     const grid = boardCandidates.grid;
@@ -191,11 +213,10 @@ async function analyzeImage() {
     console.log("各マスの領域番号:", JSON.stringify(regions));
 
     if (regionCount !== n) {
-      throw new Error(
-        `色領域を正しく読み取れませんでした。盤面は${n}領域のはずですが、${regionCount}領域検出されました。`
-      );
+      throw new Error(t("regionMismatch", n, regionCount));
     }
 
+    setProgress(55);
     const solveResult = solvePuzzle(regions);
     const solutions = solveResult.solutions;
 
@@ -262,18 +283,7 @@ async function analyzeImage() {
 
     const rawImage = RawImage.fromCanvas(canvas);
 
-    const prompt = `
-この画像は猫を配置する9行9列のパズルです。
-画像を詳しく確認し、次の情報を日本語で説明してください。
-
-1. マス目が何行何列あるか
-2. 色分けされた領域の数と、それぞれの特徴
-3. すでに配置されている猫の位置（行と列）
-4. 画像が不鮮明で読み取れない部分
-
-行と列は左上を1行1列として数えてください。
-推測で断定せず、読み取れない場合はそのように答えてください。
-`;
+    const prompt = t("vlmPrompt", n);
 
     const messages = [{
       role: "user",
@@ -303,10 +313,11 @@ async function analyzeImage() {
     );
     console.log("画像処理単独テスト成功:", imageInputs);
 
+    setProgress(78);
     const inputs = await processor(text, [rawImage], { do_image_splitting: false });
 
     console.log("AI生成開始");
-    status.textContent = "AIが回答を生成しています……";
+    status.textContent = t("generating");
 
     const result = await model.generate({
       ...inputs,
@@ -324,13 +335,13 @@ async function analyzeImage() {
     );
     console.log("文章への変換結果:", answer);
 
-    status.textContent =
-      "AIの画像解析結果\n\n" + parseModelOutput(answer);
+    setProgress(100);
+    status.textContent = t("aiResultHeader") + "\n\n" + parseModelOutput(answer);
 
   } catch (error) {
     console.error(error);
     status.textContent =
-      "解析中にエラーが発生しました。\n" +
+      t("errorPrefix") + "\n" +
       (error?.message || String(error));
   } finally {
     button.disabled = false;
