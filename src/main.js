@@ -1,4 +1,6 @@
 import { AutoProcessor, AutoModelForVision2Seq, RawImage } from "@huggingface/transformers";
+import { solvePuzzle } from "./solver.js";
+import { detectBoard } from "./board.js";
 
 const input = document.getElementById("imageInput");
 const button = document.getElementById("solveButton");
@@ -64,64 +66,117 @@ async function analyzeImage() {
     status.textContent = "AIがパズル画像を解析しています……";
 
     const bitmap = await createImageBitmap(selectedFile);
-    const canvas = document.createElement("canvas");
-    const sx = Math.round(bitmap.width * 0.01);
-    const sy = Math.round(bitmap.height * 0.305);
-    const sw = Math.round(bitmap.width * 0.98);
-    const sh = Math.round(bitmap.height * 0.46);
 
-    canvas.width = sw;
-    canvas.height = sh;
-    canvas.getContext("2d").drawImage(
-      bitmap,
-      sx, sy, sw, sh,
-      0, 0, sw, sh
+    // 盤面の自動検出用：画像全体の色分布を調べる
+    const diagnosticCanvas = document.createElement("canvas");
+    diagnosticCanvas.width = bitmap.width;
+    diagnosticCanvas.height = bitmap.height;
+    const diagnosticCtx = diagnosticCanvas.getContext("2d", {
+      willReadFrequently: true
+    });
+    diagnosticCtx.drawImage(bitmap, 0, 0);
+
+    const imageData = diagnosticCtx.getImageData(
+      0, 0, bitmap.width, bitmap.height
     );
-    const rawImage = RawImage.fromCanvas(canvas);
+    const boardCandidates = detectBoard(
+      imageData, bitmap.width, bitmap.height
+    );
+    console.log("検出した横線:", JSON.stringify(boardCandidates.horizontalLines));
+    console.log("検出した縦線:", JSON.stringify(boardCandidates.verticalLines));
+    console.log("自動判定した盤面:", boardCandidates.grid);
 
-    // 9×9盤面の各マス中央の色を取得する（診断用）
-    const ctx = canvas.getContext("2d");
+
+    if (!boardCandidates.grid) {
+      throw new Error("盤面を検出できませんでした。");
+    }
+
+    const grid = boardCandidates.grid;
+    const n = grid.size;
+    const xLines = grid.verticalLines.map(v => v.position);
+    const yLines = grid.horizontalLines.map(v => v.position);
+
+    const sx = xLines[0];
+    const sy = yLines[0];
+    const sw = xLines[n] - sx;
+    const sh = yLines[n] - sy;
+
+    console.log("検出した盤面サイズ:", n);
+    console.log("盤面境界:", { sx, sy, sw, sh });
+
     const colors = [];
-    const gridLeft = canvas.width * 0.023;
-    const gridTop = canvas.height * 0.035;
-    const gridWidth = canvas.width * 0.956;
-    const gridHeight = canvas.height * 0.963;
 
-    for (let row = 0; row < 9; row++) {
+    for (let row = 0; row < n; row++) {
       const line = [];
-      for (let col = 0; col < 9; col++) {
-        const x = Math.round(gridLeft + gridWidth * (col + 0.5) / 9);
-        const y = Math.round(gridTop + gridHeight * (row + 0.5) / 9);
-        const pixel = ctx.getImageData(x, y, 1, 1).data;
-        line.push([pixel[0], pixel[1], pixel[2]]);
+
+      for (let col = 0; col < n; col++) {
+        const samples = [];
+
+        for (const dy of [0.2, 0.35, 0.5, 0.65, 0.8]) {
+          for (const dx of [0.2, 0.35, 0.5, 0.65, 0.8]) {
+            const x = Math.round(
+              xLines[col] + (xLines[col + 1] - xLines[col]) * dx
+            );
+            const y = Math.round(
+              yLines[row] + (yLines[row + 1] - yLines[row]) * dy
+            );
+
+            const i = (y * bitmap.width + x) * 4;
+            const rgb = [
+              imageData.data[i],
+              imageData.data[i + 1],
+              imageData.data[i + 2]
+            ];
+
+            samples.push(rgb.map(v => Math.round(v / 8)));
+          }
+        }
+
+        const counts = new Map();
+
+        for (const color of samples) {
+          const key = color.join(",");
+          counts.set(key, (counts.get(key) || 0) + 1);
+        }
+
+        const majority = [...counts.entries()]
+          .sort((a, b) => b[1] - a[1])[0][0];
+
+        line.push(majority);
       }
+
       colors.push(line);
     }
-    console.log("9×9マスの色データ:", JSON.stringify(colors));
 
-    // 同じ色で上下左右につながるマスを領域として分類
-    const regions = Array.from({ length: 9 }, () => Array(9).fill(-1));
+    console.log("各マスの色データ:", JSON.stringify(colors));
+
+    const regions = Array.from(
+      { length: n },
+      () => Array(n).fill(-1)
+    );
+
     let regionCount = 0;
 
-    for (let row = 0; row < 9; row++) {
-      for (let col = 0; col < 9; col++) {
+    for (let row = 0; row < n; row++) {
+      for (let col = 0; col < n; col++) {
         if (regions[row][col] !== -1) continue;
 
-        const color = colors[row][col].join(",");
+        const color = colors[row][col];
         const stack = [[row, col]];
         regions[row][col] = regionCount;
 
         while (stack.length > 0) {
           const [r, c] = stack.pop();
-          const neighbors = [
-            [r - 1, c], [r + 1, c],
-            [r, c - 1], [r, c + 1]
-          ];
 
-          for (const [nr, nc] of neighbors) {
-            if (nr < 0 || nr >= 9 || nc < 0 || nc >= 9) continue;
+          for (const [nr, nc] of [
+            [r - 1, c],
+            [r + 1, c],
+            [r, c - 1],
+            [r, c + 1]
+          ]) {
+            if (nr < 0 || nr >= n || nc < 0 || nc >= n) continue;
             if (regions[nr][nc] !== -1) continue;
-            if (colors[nr][nc].join(",") !== color) continue;
+            if (colors[nr][nc] !== color) continue;
 
             regions[nr][nc] = regionCount;
             stack.push([nr, nc]);
@@ -135,67 +190,43 @@ async function analyzeImage() {
     console.log("色領域の数:", regionCount);
     console.log("各マスの領域番号:", JSON.stringify(regions));
 
-    // 各行・各列・各色領域に猫を1匹ずつ配置する
-    // 猫同士は斜めを含めて隣接しない
-    const solutions = [];
-
-    function solve(row, usedCols, usedRegions, positions) {
-      if (row === 9) {
-        solutions.push([...positions]);
-        return;
-      }
-
-      for (let col = 0; col < 9; col++) {
-        const region = regions[row][col];
-
-        if (usedCols.has(col)) continue;
-        if (usedRegions.has(region)) continue;
-
-        // 直前の行の猫と斜め・横に隣接しない
-        if (positions.length > 0 &&
-            Math.abs(col - positions[row - 1]) <= 1) {
-          continue;
-        }
-
-        usedCols.add(col);
-        usedRegions.add(region);
-        positions.push(col);
-
-        solve(row + 1, usedCols, usedRegions, positions);
-
-        positions.pop();
-        usedCols.delete(col);
-        usedRegions.delete(region);
-      }
+    if (regionCount !== n) {
+      throw new Error(
+        `色領域を正しく読み取れませんでした。盤面は${n}領域のはずですが、${regionCount}領域検出されました。`
+      );
     }
 
-    solve(0, new Set(), new Set(), []);
+    const solveResult = solvePuzzle(regions);
+    const solutions = solveResult.solutions;
 
     console.log("解答数:", solutions.length);
 
-    // 解答マスを元画像上に重ねて表示
-    document.querySelectorAll(".solution-marker").forEach(el => el.remove());
+    document.querySelectorAll(".solution-marker").forEach(
+      el => el.remove()
+    );
 
     if (solutions.length > 0) {
       const preview = document.getElementById("preview");
       const solution = solutions[0];
-      const cellWidth = gridWidth / 9;
-      const cellHeight = gridHeight / 9;
 
       solution.forEach((col, row) => {
+        const left = xLines[col];
+        const right = xLines[col + 1];
+        const top = yLines[row];
+        const bottom = yLines[row + 1];
+
         const marker = document.createElement("div");
         marker.className = "solution-marker";
-
         marker.style.cssText = `
           position: absolute;
           box-sizing: border-box;
           display: flex;
           align-items: center;
           justify-content: center;
-          left: ${(sx + gridLeft + col * cellWidth) / bitmap.width * 100}%;
-          top: ${(sy + gridTop + row * cellHeight) / bitmap.height * 100 - 0.4}%;
-          width: ${cellWidth / bitmap.width * 100}%;
-          height: ${cellHeight / bitmap.height * 100}%;
+          left: ${left / bitmap.width * 100}%;
+          top: ${top / bitmap.height * 100}%;
+          width: ${(right - left) / bitmap.width * 100}%;
+          height: ${(bottom - top) / bitmap.height * 100}%;
           border: 3px solid #ff3030;
           background: rgba(255, 220, 0, 0.4);
           color: #b00000;
@@ -209,6 +240,7 @@ async function analyzeImage() {
         preview.appendChild(marker);
       });
     }
+
     console.log(
       "解答位置（行,列）:",
       JSON.stringify(
@@ -217,6 +249,18 @@ async function analyzeImage() {
         )
       )
     );
+
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(sw);
+    canvas.height = Math.round(sh);
+
+    canvas.getContext("2d").drawImage(
+      bitmap,
+      sx, sy, sw, sh,
+      0, 0, canvas.width, canvas.height
+    );
+
+    const rawImage = RawImage.fromCanvas(canvas);
 
     const prompt = `
 この画像は猫を配置する9行9列のパズルです。
