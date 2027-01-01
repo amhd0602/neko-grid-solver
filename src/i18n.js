@@ -119,6 +119,6 @@ export function applyLanguage(lang) {
   document.querySelectorAll('[data-lang-switch]').forEach((btn) => {
     const active = btn.dataset.langSwitch === locale;
     btn.setAttribute('aria-pressed', String(active));
-    btn.classList.toggle('active', active);
+    btn.classList.toggle('is-active', active);
   });
 }
