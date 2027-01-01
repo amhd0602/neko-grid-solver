@@ -82,13 +82,13 @@
 <body>
 <main>
   <div class="header">
-    <h1 data-i18n="title">🐱 Meowdoku with AI</h1>
+    <h1 data-i18n="heading">🐱 Meowdoku with AI</h1>
     <div class="lang-switch" role="group" aria-label="Language">
       <button type="button" data-lang-switch="en" class="is-active">EN</button>
       <button type="button" data-lang-switch="ja">JA</button>
     </div>
   </div>
-  <p data-i18n="instructions">
+  <p data-i18n-html="stepsHtml">
     ① パズル画面のスクリーンショットを撮る。<br>
     ② [ファイルを選択] からその画像を選ぶ。<br>
     ③ [解析] ボタンを押す。
@@ -96,12 +96,12 @@
 
   <input id="imageInput" type="file" accept="image/*">
 
-  <button id="solveButton" data-i18n="solve" disabled>解析</button>
+  <button id="solveButton" data-i18n="solveButton" disabled>解析</button>
 
-  <div id="status" data-i18n="status_select">まずパズル画像を選択してください。</div>
+  <div id="status" data-i18n="statusInitial">まずパズル画像を選択してください。</div>
 
   <div id="preview">
-    <img id="sourceImage" data-i18n-alt="alt_puzzle" alt="アップロードしたパズル">
+    <img id="sourceImage" data-i18n-alt="imageAlt" alt="アップロードしたパズル">
     <div id="highlight"></div>
   </div>
 </main>
