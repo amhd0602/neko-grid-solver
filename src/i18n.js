@@ -2,6 +2,7 @@ const STORAGE_KEY = 'meowdoku_lang';
 
 export const MESSAGES = {
   en: {
+    privacyPolicy: 'Privacy Policy',
     title: 'Meowdoku with AI',
     heading: '🐱 Meowdoku with AI',
     stepsHtml: [
@@ -35,6 +36,7 @@ Do not guess or assert; say so if something cannot be read.
 `,
   },
   ja: {
+    privacyPolicy: 'プライバシーポリシー',
     title: 'Meowdoku with AI',
     heading: '🐱 Meowdoku with AI',
     stepsHtml: [
