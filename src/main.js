@@ -64,11 +64,63 @@ async function analyzeImage() {
     status.textContent = "AIがパズル画像を解析しています……";
 
     const bitmap = await createImageBitmap(selectedFile);
+
+    // 盤面の自動検出用：画像全体の色分布を調べる
+    const diagnosticCanvas = document.createElement("canvas");
+    diagnosticCanvas.width = bitmap.width;
+    diagnosticCanvas.height = bitmap.height;
+    const diagnosticCtx = diagnosticCanvas.getContext("2d", {
+      willReadFrequently: true
+    });
+    diagnosticCtx.drawImage(bitmap, 0, 0);
+
+    const imageData = diagnosticCtx.getImageData(
+      0, 0, bitmap.width, bitmap.height
+    );
+    const rowCounts = new Array(bitmap.height).fill(0);
+    const colCounts = new Array(bitmap.width).fill(0);
+
+    for (let y = 0; y < bitmap.height; y++) {
+      for (let x = 0; x < bitmap.width; x++) {
+        const i = (y * bitmap.width + x) * 4;
+        const r = imageData.data[i];
+        const g = imageData.data[i + 1];
+        const b = imageData.data[i + 2];
+        const max = Math.max(r, g, b);
+        const min = Math.min(r, g, b);
+
+        if (max - min >= 35 && max < 245 && min > 35) {
+          rowCounts[y]++;
+          colCounts[x]++;
+        }
+      }
+    }
+
+    console.log("画像全体のサイズ:", bitmap.width, bitmap.height);
+    function findRanges(counts, threshold) {
+      const ranges = [];
+      let start = -1;
+      for (let i = 0; i <= counts.length; i++) {
+        const active = i < counts.length && counts[i] > threshold;
+        if (active && start === -1) start = i;
+        if (!active && start !== -1) {
+          ranges.push([start, i - 1]);
+          start = -1;
+        }
+      }
+      return ranges;
+    }
+
+    console.log("盤面候補の縦範囲:",
+      JSON.stringify(findRanges(rowCounts, bitmap.width * 0.15)));
+    console.log("盤面候補の横範囲:",
+      JSON.stringify(findRanges(colCounts, bitmap.height * 0.15)));
+
     const canvas = document.createElement("canvas");
-    const sx = Math.round(bitmap.width * 0.01);
-    const sy = Math.round(bitmap.height * 0.305);
-    const sw = Math.round(bitmap.width * 0.98);
-    const sh = Math.round(bitmap.height * 0.46);
+    const sx = 42;
+    const sy = 890;
+    const sw = 1206;
+    const sh = 1206;
 
     canvas.width = sw;
     canvas.height = sh;
@@ -82,18 +134,31 @@ async function analyzeImage() {
     // 9×9盤面の各マス中央の色を取得する（診断用）
     const ctx = canvas.getContext("2d");
     const colors = [];
-    const gridLeft = canvas.width * 0.023;
-    const gridTop = canvas.height * 0.035;
-    const gridWidth = canvas.width * 0.956;
-    const gridHeight = canvas.height * 0.963;
+    const gridLeft = -5;
+    const gridTop = -5;
+    const gridWidth = 1215;
+    const gridHeight = 1215;
 
     for (let row = 0; row < 9; row++) {
       const line = [];
       for (let col = 0; col < 9; col++) {
-        const x = Math.round(gridLeft + gridWidth * (col + 0.5) / 9);
-        const y = Math.round(gridTop + gridHeight * (row + 0.5) / 9);
-        const pixel = ctx.getImageData(x, y, 1, 1).data;
-        line.push([pixel[0], pixel[1], pixel[2]]);
+        const samples = [];
+        for (const dy of [0.15, 0.325, 0.5, 0.675, 0.85]) {
+          for (const dx of [0.15, 0.325, 0.5, 0.675, 0.85]) {
+            const x = Math.round(gridLeft + gridWidth * (col + dx) / 9);
+            const y = Math.round(gridTop + gridHeight * (row + dy) / 9);
+            const pixel = ctx.getImageData(x, y, 1, 1).data;
+            samples.push([pixel[0], pixel[1], pixel[2]]);
+          }
+        }
+        const counts = new Map();
+        for (const color of samples) {
+          const key = color.join(",");
+          counts.set(key, (counts.get(key) || 0) + 1);
+        }
+        const majority = [...counts.entries()]
+          .sort((a, b) => b[1] - a[1])[0][0];
+        line.push(majority.split(",").map(Number));
       }
       colors.push(line);
     }
@@ -192,8 +257,8 @@ async function analyzeImage() {
           display: flex;
           align-items: center;
           justify-content: center;
-          left: ${(sx + gridLeft + col * cellWidth) / bitmap.width * 100}%;
-          top: ${(sy + gridTop + row * cellHeight) / bitmap.height * 100 - 0.4}%;
+          left: ${(sx + col * cellWidth) / bitmap.width * 100}%;
+          top: ${(sy + row * cellHeight) / bitmap.height * 100}%;
           width: ${cellWidth / bitmap.width * 100}%;
           height: ${cellHeight / bitmap.height * 100}%;
           border: 3px solid #ff3030;
