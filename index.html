@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ffffff">
-  <title>ねこ配置パズル Solver</title>
+  <title>Meowdoku with AI</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -59,15 +59,15 @@
 </head>
 <body>
 <main>
-  <h1>🐱 ねこ配置パズル Solver</h1>
+  <h1>🐱 Meowdoku with AI</h1>
   <p>
-    パズル画面のスクリーンショットを選択して解析します。
+    パズル画面のスクリーンショットを撮って解析ボタンを押して下さい。AI が最適解を解析してハイライトで表示します。トークンはかかりません。
     AIは端末内で実行するため、画像ごとのAPI料金はかかりません。
   </p>
 
   <input id="imageInput" type="file" accept="image/*">
 
-  <button id="solveButton" disabled>画像を解析して解く</button>
+  <button id="solveButton" disabled>解析</button>
 
   <div id="status">まずパズル画像を選択してください。</div>
 
